@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diák Szervező és Sorsoló</title>
+    <!-- Tailwind CSS betöltése -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Egyedi stílusok */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e0f2fe; /* Nagyon világos kék háttér */
+        }
+        .container-card {
+            box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+        .container-card:hover {
+            transform: translateY(-2px);
+        }
+        .btn {
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            white-space: nowrap; /* Megakadályozza a törést a gomb feliratában */
+        }
+        .btn:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transform: translateY(-1px);
+        }
+        /* A kiemeléshez szükséges animáció (sorsolás) */
+        @keyframes highlight {
+            0% { background-color: transparent; }
+            50% { background-color: #fcd34d; } /* Borostyánsárga */
+            100% { background-color: transparent; }
+        }
+        .highlight-animation {
+            animation: highlight 1.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-start justify-center">
+
+    <div id="app" class="w-full max-w-4xl">
+        <h1 class="text-4xl font-extrabold text-center text-gray-800 mb-8">Diák Szervező Eszköz</h1>
+
+        <!-- Fő kártya -->
+        <div class="container-card bg-white p-6 md:p-10 rounded-xl">
+            
+            <!-- 1. Diáklista kezelése -->
+            <h2 class="text-2xl font-bold text-blue-600 mb-4">1. Diákok listája</h2>
+            <div class="mb-6">
+                <textarea id="studentInput" rows="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" placeholder="Írd be a diákok nevét, mindegyiket új sorba! Pl.:&#10;Kovács Anna&#10;Nagy Bence&#10;Tóth Csaba"></textarea>
+                <div class="flex justify-end mt-2">
+                    <button onclick="loadStudents()" class="btn bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg text-sm">
+                        <span class="mr-2">💾</span> Lista betöltése
+                    </button>
+                </div>
+            </div>
+
+            <!-- Diákok száma -->
+            <p id="studentCount" class="text-lg text-gray-700 mb-6 font-medium">Összes diák: 0 fő</p>
+
+            <!-- 2. Műveletek gombok -->
+            <h2 class="text-2xl font-bold text-blue-600 mb-4">2. Műveletek</h2>
+            
+            <!-- Új gomb elrendezés: 3 oszlop, kombinált gombokkal -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                
+                <!-- Sorrendezés (Random + ABC) -->
+                <div class="flex flex-col space-y-2">
+                    <button onclick="shuffleStudents()" class="btn bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center text-sm">
+                        <span class="mr-2">🔀</span> Sorrend (Random)
+                    </button>
+                    <button onclick="sortAlphabetically()" class="btn bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center text-sm">
+                        <span class="mr-2"> 🅰️ </span> Sorrend (ABC)
+                    </button>
+                </div>
+                
+                <!-- Csoportosítás -->
+                <button onclick="showGroupModal()" class="btn bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center">
+                    <span class="mr-2">👥</span> Csoportokba osztás
+                </button>
+                
+                <!-- Sorsolás (Egy Diák + Páros) -->
+                <div class="flex flex-col space-y-2">
+                    <button onclick="drawStudent()" class="btn bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center text-sm">
+                        <span class="mr-2">🎁</span> Sorsolás (Egy Diák)
+                    </button>
+                    <button onclick="drawPair()" class="btn bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center text-sm">
+                        <span class="mr-2">👯</span> Sorsolás (Páros)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Eredmények -->
+            <h2 class="text-2xl font-bold text-blue-600 mb-4">3. Jelenlegi sorrend / Eredmény</h2>
+            <ul id="studentList" class="bg-gray-100 p-4 rounded-lg divide-y divide-gray-200">
+                <!-- A diákok ide kerülnek JavaScript által -->
+                <li class="text-gray-500 py-2">Kérlek, töltsd be a diákok listáját!</li>
+            </ul>
+        </div>
+
+    </div>
+
+    <!-- Csoportosító modal (felugró ablak) - Nincs változás -->
+    <div id="groupModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-xl w-full max-w-md container-card">
+            <h3 class="text-2xl font-bold text-blue-600 mb-6">Csoportok felosztása</h3>
+            
+            <div class="mb-4">
+                <label for="groupSize" class="block text-gray-700 font-semibold mb-2">Hány fős csoportokat szeretnél?</label>
+                <input type="number" id="groupSize" min="2" value="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+            </div>
+
+            <div class="flex justify-end space-x-3">
+                <button onclick="hideGroupModal()" class="btn bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg">
+                    Mégse
+                </button>
+                <button onclick="groupStudents()" class="btn bg-purple-500 hover:bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg">
+                    <span class="mr-2">✅</span> Csoportok létrehozása
+                </button>
+            </div>
+            
+            <div id="groupError" class="text-red-500 mt-4 hidden"></div>
+        </div>
+    </div>
+
+    <!-- Sorsolás eredmény modal (felugró ablak) - Cím ID hozzáadva a dinamikus frissítéshez -->
+    <div id="drawModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-xl w-full max-w-md container-card text-center">
+            <h3 id="drawnStudentTitle" class="text-3xl font-bold text-red-600 mb-4">A szerencsés (kisorsolt) diák:</h3>
+            <p id="drawnStudentName" class="text-5xl font-extrabold text-gray-800 mb-6"></p>
+            <button onclick="hideDrawModal()" class="btn bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg">
+                Rendben
+            </button>
+        </div>
+    </div>
+
+<script>
+    let students = []; // A diákok aktuális listája
+
+    // Segédfüggvény: Fisher-Yates shuffle algoritmus (sorrend randomizálása)
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    // Függvény: A bemeneti mezőből tölti be a diákokat
+    function loadStudents() {
+        const inputElement = document.getElementById('studentInput');
+        
+        // Elválasztja a neveket soronként, megszűri az üres sorokat és levágja a fölösleges szóközöket
+        const newStudents = inputElement.value
+            .split('\n')
+            .map(name => name.trim())
+            .filter(name => name.length > 0);
+
+        if (newStudents.length === 0) {
+            alertMessage("Kérlek írj be legalább egy nevet!", 'error');
+            return;
+        }
+
+        students = newStudents;
+        // Azonnal véletlenszerű sorrendbe rakja az első betöltés után
+        shuffleArray(students); 
+        renderList("A diákok betöltve és véletlenszerű sorrendbe rakva:");
+    }
+
+    // Függvény: Véletlenszerű sorrendbe rakja a diákokat
+    function shuffleStudents() {
+        if (students.length === 0) {
+            alertMessage("Nincs betöltött diák! Kérlek töltsd be a listát!", 'error');
+            return;
+        }
+        shuffleArray(students);
+        renderList("Diákok véletlenszerű sorrendben:");
+    }
+    
+    // Függvény: Diákok ABC sorrendbe rendezése
+    function sortAlphabetically() {
+        if (students.length === 0) {
+            alertMessage("Nincs betöltött diák! Kérlek töltsd be a listát!", 'error');
+            return;
+        }
+        // A 'hu' locale használata a magyar ékezetes betűk (Á, É, stb.) helyes rendezéséhez
+        students.sort((a, b) => a.localeCompare(b, 'hu', { sensitivity: 'base' }));
+        renderList("Diákok ABC sorrendben:");
+    }
+
+    // Függvény: Csoportok felosztásának elindítása 
+    function showGroupModal() {
+        if (students.length === 0) {
+            alertMessage("Nincs betöltött diák! Kérlek töltsd be a listát!", 'error');
+            return;
+        }
+        document.getElementById('groupModal').classList.remove('hidden');
+        document.getElementById('groupModal').classList.add('flex');
+        document.getElementById('groupError').classList.add('hidden');
+    }
+
+    // Függvény: Csoportosító modal elrejtése 
+    function hideGroupModal() {
+        document.getElementById('groupModal').classList.add('hidden');
+        document.getElementById('groupModal').classList.remove('flex');
+    }
+
+    // Függvény: Diákok csoportosítása 
+    function groupStudents() {
+        const groupSize = parseInt(document.getElementById('groupSize').value);
+        const errorElement = document.getElementById('groupError');
+
+        // Ellenőrzés
+        if (isNaN(groupSize) || groupSize <= 1) {
+            errorElement.textContent = "Kérlek adj meg legalább 2 fős csoportméretet!";
+            errorElement.classList.remove('hidden');
+            return;
+        }
+
+        if (students.length === 0) {
+             errorElement.textContent = "Nincs betöltött diák!";
+            errorElement.classList.remove('hidden');
+            return;
+        }
+
+        hideGroupModal();
+
+        // Készít egy másolatot és összekeveri, mielőtt csoportosítaná
+        const shuffledStudents = [...students]; 
+        shuffleArray(shuffledStudents);
+
+        const groups = [];
+        let groupNumber = 1;
+        
+        // Csoportok feltöltése
+        for (let i = 0; i < shuffledStudents.length; i += groupSize) {
+            groups.push({
+                name: `CSOPORT ${groupNumber}`,
+                members: shuffledStudents.slice(i, i + groupSize)
+            });
+            groupNumber++;
+        }
+
+        renderGroups(groups);
+    }
+
+    // Függvény: Egy diák kisorsolása 
+    function drawStudent() {
+        if (students.length === 0) {
+            alertMessage("Nincs betöltött diák! Kérlek töltsd be a listát!", 'error');
+            return;
+        }
+
+        // Random index
+        const randomIndex = Math.floor(Math.random() * students.length);
+        const drawnStudent = students[randomIndex];
+
+        // Megjeleníti a sorsolt diákot a modalban
+        document.getElementById('drawnStudentTitle').textContent = "A szerencsés (kisorsolt) diák:";
+        document.getElementById('drawnStudentName').innerHTML = 
+            `<span class="text-5xl font-extrabold text-gray-800">${drawnStudent}</span>`;
+            
+        document.getElementById('drawModal').classList.remove('hidden');
+        document.getElementById('drawModal').classList.add('flex');
+        
+        // Kiemeli a diákot a fő listában animációval
+        highlightDrawnStudent(drawnStudent);
+        renderList("Diákok sorrendje sorsolás előtt (megjelölve a sorsolt):");
+    }
+    
+    // Függvény: Két diák kisorsolása (Páros Sorsoló)
+    function drawPair() {
+        if (students.length < 2) {
+            alertMessage("Legalább 2 diákra van szükség páros sorsoláshoz!", 'error');
+            return;
+        }
+
+        // Készít egy másolatot és összekeveri
+        const shuffledStudents = [...students]; 
+        shuffleArray(shuffledStudents);
+        
+        // Kiveszi az első két diákot
+        const drawnStudents = [shuffledStudents[0], shuffledStudents[1]];
+
+        // Frissíti a modal címet és a neveket
+        document.getElementById('drawnStudentTitle').textContent = "A kisorsolt PÁROS:";
+        document.getElementById('drawnStudentName').innerHTML = 
+            `<span class="text-4xl block font-extrabold">${drawnStudents[0]}</span>
+             <span class="text-2xl font-light block my-2 text-red-500">ÉS</span>
+             <span class="text-4xl block font-extrabold">${drawnStudents[1]}</span>`;
+             
+        // Megnyitja a draw modalt
+        document.getElementById('drawModal').classList.remove('hidden');
+        document.getElementById('drawModal').classList.add('flex');
+        
+        // Kiemeli a diákokat a fő listában animációval
+        highlightDrawnStudent(drawnStudents[0], drawnStudents[1]);
+        
+        renderList("Diákok sorrendje páros sorsolás előtt (megjelölve a sorsoltak):");
+    }
+
+    // Függvény: Sorsolás eredmény modal elrejtése 
+    function hideDrawModal() {
+        document.getElementById('drawModal').classList.add('hidden');
+        document.getElementById('drawModal').classList.remove('flex');
+    }
+
+    // Függvény: A fő lista megjelenítése (KISZEDVE AZ ANIMÁCIÓS OSZTÁLYOK)
+    function renderList(title) {
+        const listElement = document.getElementById('studentList');
+        const countElement = document.getElementById('studentCount');
+        
+        countElement.textContent = `Összes diák: ${students.length} fő`;
+
+        let html = `<li class="font-bold text-gray-800 py-2 border-b border-gray-300">${title}</li>`;
+        
+        students.forEach((student, index) => {
+            // A space-ek cseréje '_' karakterre az ID-ben, hogy HTML-barát legyen
+            const studentId = `student-${student.replace(/\s/g, '_')}`;
+            
+            // Kiszámolta az animációs osztályokat
+            html += `<li id="${studentId}" class="py-2 flex justify-between items-center">
+                        <span class="font-semibold text-gray-700">${index + 1}.</span>
+                        <span class="text-gray-800">${student}</span>
+                    </li>`;
+        });
+        
+        listElement.innerHTML = html;
+    }
+
+    // Függvény: Csoportok megjelenítése 
+    function renderGroups(groups) {
+        const listElement = document.getElementById('studentList');
+        let html = `<li class="font-bold text-gray-800 py-2 border-b border-gray-300">Csoportbeosztás:</li>`;
+
+        groups.forEach(group => {
+            html += `<li class="bg-blue-100 rounded-lg p-3 my-3">
+                        <h4 class="font-extrabold text-blue-700 mb-2">${group.name} (${group.members.length} fő)</h4>
+                        <ul class="list-disc list-inside ml-4 text-gray-800">
+                            ${group.members.map(member => `<li>${member}</li>`).join('')}
+                        </ul>
+                    </li>`;
+        });
+
+        listElement.innerHTML = html;
+        alertMessage(`Sikeresen felosztottad a diákokat ${groups.length} csoportba!`, 'success');
+    }
+
+    // Függvény: Animáció a sorsolt diák(ok) kiemelésére 
+    function highlightDrawnStudent(...studentNames) {
+        // 1. ELŐSZÖR TÖRÖLJÜK az összes korábbi kiemelést és újraindítjuk az animációt.
+        document.querySelectorAll('.highlight-animation').forEach(el => {
+            el.classList.remove('highlight-animation');
+            // Kisebb hack a CSS animáció újraindításához
+            let new_el = el.cloneNode(true);
+            el.parentNode.replaceChild(new_el, el);
+        });
+
+        // 2. Kicsi késleltetés, hogy a DOM frissüljön a renderList után, majd a kiemelés
+        setTimeout(() => {
+            studentNames.forEach(studentName => {
+                const studentId = `student-${studentName.replace(/\s/g, '_')}`;
+                const studentEl = document.getElementById(studentId);
+                if (studentEl) {
+                    studentEl.classList.add('highlight-animation');
+                }
+            });
+        }, 100);
+    }
+    
+    // Függvény: Egyedi üzenet megjelenítése (alert helyett) 
+    function alertMessage(message, type) {
+        const existingAlert = document.getElementById('customAlert');
+        if (existingAlert) { existingAlert.remove(); }
+
+        const alertDiv = document.createElement('div');
+        alertDiv.id = 'customAlert';
+        
+        let bgColor, textColor;
+        if (type === 'error') {
+            bgColor = 'bg-red-100';
+            textColor = 'text-red-700';
+        } else if (type === 'success') {
+            bgColor = 'bg-green-100';
+            textColor = 'text-green-700';
+        } else {
+             bgColor = 'bg-blue-100';
+            textColor = 'text-blue-700';
+        }
+
+        alertDiv.className = `fixed top-0 left-1/2 -translate-x-1/2 mt-4 p-4 rounded-lg shadow-lg z-50 ${bgColor} ${textColor} font-bold animate-pulse`;
+        alertDiv.textContent = message;
+        document.body.appendChild(alertDiv);
+        
+        // Üzenet eltávolítása 5 másodperc múlva
+        setTimeout(() => {
+            alertDiv.remove();
+        }, 5000);
+    }
+    
+    // Kezdeti állapot: Betölti a mentett (mock) listát, ha van, különben csak az üres listát
+    window.onload = function() {
+        // Példa lista előtöltése
+        const defaultStudents = [
+            "Kiss Béla", "Nagy Erika", "Tóth Gábor", "Varga Zsófia", 
+            "Horváth Ákos", "Szabó Virág", "Kovács Dániel", "Molnár Anna"
+        ].join('\n');
+        document.getElementById('studentInput').value = defaultStudents;
+        
+        // Betölti az előre kitöltött listát
+        loadStudents(); 
+    };
+
+</script>
+</body>
+</html>
+
